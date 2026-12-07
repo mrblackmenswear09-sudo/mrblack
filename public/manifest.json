@@ -1,0 +1,25 @@
+{
+  "name": "Mr.Black men's wear - POS",
+  "short_name": "Mr.Black men's wear",
+  "description": "Mr.Black men's wear Point of Sale, Billing & Store Management",
+  "start_url": "/pos",
+  "display": "standalone",
+  "background_color": "#FFF7EE",
+  "theme_color": "#0B0B0B",
+  "orientation": "any",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
