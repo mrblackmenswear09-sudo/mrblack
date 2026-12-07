@@ -6,7 +6,6 @@ import {
   X,
   Settings,
   Plus,
-  Trash2,
   Printer,
   Sparkles,
   Info,
@@ -134,13 +133,29 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
     setProductSearch(prod.name)
     setDropdownOpen(false)
 
+    // Already queued: bring its values back into the fields above, which are the only place to edit it.
+    const queued = queue.find(
+      (it) => it.productId === (prod.productId ?? prod.id) && (it.variantId ?? null) === (prod.variantId ?? null)
+    )
+    if (queued) {
+      setItemCode(queued.barcodeValue)
+      setNoOfLabels(String(queued.noOfLabels))
+      setHeader(queued.header)
+      setLine1(queued.line1)
+      setLine2(queued.line2)
+      setLine3(queued.line3)
+      setLine4(queued.line4)
+      return
+    }
+
     // Set default item code (product barcode or generate new code)
     const code = prod.barcode || generateItemCode()
     setItemCode(code)
+    setNoOfLabels('1')
     setLine1(prod.name)
     setLine2(prod.category || '')
     setLine3(settings.showDiscount ? 'Discount: 0%' : `Price: ₹${prod.price}`)
-  }, [settings.showDiscount])
+  }, [settings.showDiscount, queue])
 
   // Initialize with preselected product if passed
   const preselectDoneRef = useRef<string | null>(null)
@@ -208,6 +223,15 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
   // Reprinting labels for stock already on hand is allowed for the existing code.
   const isBarcodeAlreadyAssigned = Boolean(assignedBarcode) && !(reprintStock && selectedProduct?.id === preselectedProductId)
 
+  // The queue row for the item picked above, if it has already been added.
+  const queuedItem = selectedProduct
+    ? queue.find(
+        (it) =>
+          it.productId === (selectedProduct.productId ?? selectedProduct.id) &&
+          (it.variantId ?? null) === (selectedProduct.variantId ?? null)
+      )
+    : undefined
+
   const handleAssignCode = () => {
     setItemCode(generateItemCode())
   }
@@ -235,17 +259,8 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
     const parsedLabels = parseInt(noOfLabels.trim(), 10)
     const finalLabels = !isNaN(parsedLabels) && parsedLabels > 0 ? parsedLabels : 1
 
-    // Check if already present in the current queue
     const baseId = selectedProduct.productId ?? selectedProduct.id
     const variantId = selectedProduct.variantId ?? null
-    const alreadyInQueue = queue.some((it) => it.productId === baseId && (it.variantId ?? null) === variantId)
-    if (alreadyInQueue) {
-      setStatusMessage({
-        type: 'error',
-        text: `This item (${selectedProduct.name}) is already added in the queue.`,
-      })
-      return
-    }
 
     const newItem: BarcodeQueueItem = {
       id: `queue_${Date.now()}_${Math.random()}`,
@@ -265,15 +280,13 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
       selected: true,
     }
 
-    setQueue((prev) => [...prev, newItem])
+    // A second add of the same item updates its row (and keeps its tick) instead of duplicating it.
+    setQueue((prev) =>
+      queuedItem
+        ? prev.map((it) => (it.id === queuedItem.id ? { ...newItem, id: it.id, selected: it.selected } : it))
+        : [...prev, newItem]
+    )
     setStatusMessage(null)
-
-    // Reset some inputs for rapid entry
-    setNoOfLabels('1')
-  }
-
-  const handleRemoveQueueItem = (id: string) => {
-    setQueue((prev) => prev.filter((it) => it.id !== id))
   }
 
   const handleUpdateQueueItem = (
@@ -803,7 +816,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
                         : 'bg-gradient-to-r from-[#A88426] via-[#D4AF37] to-[#A88426] border-[#D4AF37] text-black hover:brightness-110 shadow-lg shadow-[#D4AF37]/30'
                     }`}
                   >
-                    <Plus size={15} /> {isBarcodeAlreadyAssigned ? 'Barcode Already Exists' : 'Add to Print Queue'}
+                    <Plus size={15} /> {isBarcodeAlreadyAssigned ? 'Barcode Already Exists' : queuedItem ? 'Update Queue' : 'Add to Print Queue'}
                   </button>
                 </div>
               </aside>
@@ -1037,38 +1050,20 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
                             </div>
                             <div className="flex items-center gap-1.5">
                               <span className="hidden sm:inline text-[9px] font-black uppercase tracking-wider text-black/40">Labels</span>
-                              <input
-                                type="text"
-                                inputMode="numeric"
-                                pattern="[0-9]*"
-                                placeholder="1"
-                                value={item.noOfLabels === 0 || (item.noOfLabels as unknown) === '' ? '' : item.noOfLabels}
-                                onChange={(e) => {
-                                  const clean = e.target.value.replace(/[^0-9]/g, '')
-                                  handleUpdateQueueItem(item.id, 'noOfLabels', clean === '' ? ('' as unknown as number) : (parseInt(clean, 10) || 0))
-                                }}
-                                className="w-14 h-8 rounded-lg border border-[#D4AF37]/50 bg-[#FBF3DE] text-center text-xs font-black text-black outline-none focus:border-[#A88426]"
-                              />
+                              <span className="flex w-14 h-8 items-center justify-center rounded-lg border border-[#D4AF37]/50 bg-[#FBF3DE] text-xs font-black text-black">
+                                {item.noOfLabels}
+                              </span>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveQueueItem(item.id)}
-                              aria-label="Remove"
-                              className="w-8 h-8 shrink-0 rounded-lg text-black/35 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition-colors cursor-pointer"
-                            >
-                              <Trash2 size={14} />
-                            </button>
                           </div>
                           <div className="mt-2.5 grid grid-cols-2 gap-2 pl-7 sm:grid-cols-5">
                             {(['header', 'line1', 'line2', 'line3', 'line4'] as const).map((k) => (
-                              <input
+                              <span
                                 key={k}
-                                type="text"
-                                value={item[k]}
-                                placeholder={k === 'header' ? 'Header' : `Line ${k.slice(-1)}`}
-                                onChange={(e) => handleUpdateQueueItem(item.id, k, e.target.value)}
-                                className="h-8 min-w-0 rounded-lg border border-black/10 bg-white px-2 text-[11px] font-semibold text-black outline-none placeholder:text-black/30 focus:border-[#D4AF37]"
-                              />
+                                title={item[k]}
+                                className="flex h-8 min-w-0 items-center rounded-lg bg-black/[0.04] px-2 text-[11px] font-semibold text-black/70"
+                              >
+                                <span className="truncate">{item[k] || '—'}</span>
+                              </span>
                             ))}
                           </div>
                         </div>
