@@ -11,9 +11,17 @@
   --primary: #0B0B0B;
   --secondary: #0B0B0B;
   --tertiary: #FAF3DC;
+
+  /* Accent shades used by the login screen */
+  --brand: #A88426;
+  --brand-dark: #8A6A1E;
+  --brand-deep: #3A2C0C;
 }
 
 @theme inline {
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --font-script: var(--font-script-face), "Great Vibes", cursive;
   --color-shop: rgb(var(--shop-card-rgb));
 }
 

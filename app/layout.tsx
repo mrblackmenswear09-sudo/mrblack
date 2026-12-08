@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Playfair_Display, Poppins } from "next/font/google";
+import { Great_Vibes, Playfair_Display, Poppins } from "next/font/google";
 import "./globals.css";
 import PWAHandler from "./components/PWAHandler";
 import ShopProfileSync from "./components/ShopProfileSync";
@@ -9,6 +9,14 @@ const poppins = Poppins({
   variable: "--font-poppins",
   subsets: ["latin"],
   weight: ["300", "400", "500", "600", "700", "800", "900"],
+  display: "swap",
+});
+
+// Calligraphy script for the sidebar wordmark; used through Tailwind's font-script.
+const greatVibes = Great_Vibes({
+  variable: "--font-script-face",
+  subsets: ["latin"],
+  weight: "400",
   display: "swap",
 });
 
@@ -52,7 +60,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${poppins.variable} ${playfair.variable} h-full antialiased`}
+      className={`${poppins.variable} ${playfair.variable} ${greatVibes.variable} h-full antialiased`}
     >
       <head>
         <link rel="manifest" href="/manifest.json" />
