@@ -175,7 +175,7 @@ export default function StockMovements({ products = [] }: { products?: SnapshotP
 
       {/* RANGE + EXPORTS */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
-        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-gray-200 bg-gray-50 p-1">
+        <div className="phone-row flex flex-wrap items-center gap-1 rounded-xl border border-gray-200 bg-gray-50 p-1">
           {([['all', 'All Time'], ['today', 'Today'], ['week', 'This Week'], ['month', 'This Month']] as [Range, string][]).map(([k, label]) => (
             <button key={k} onClick={() => setRange(k)}
               className={`rounded-lg px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-colors ${range === k ? 'bg-[#A88426] text-white shadow-sm' : 'text-black hover:bg-white'}`}>
@@ -194,7 +194,7 @@ export default function StockMovements({ products = [] }: { products?: SnapshotP
             </span>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="phone-row flex flex-wrap items-center gap-2">
           <button onClick={() => void load()} disabled={loading} title="Refresh"
             className="rounded-lg border border-gray-200 bg-white p-2 text-black hover:bg-gray-50 disabled:opacity-50">
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
@@ -246,7 +246,7 @@ export default function StockMovements({ products = [] }: { products?: SnapshotP
         </div>
 
         <div className="max-h-[36rem] overflow-auto">
-          <table className="w-full min-w-[760px] text-left text-xs">
+          <table className="row-table w-full min-w-[760px] text-left text-xs">
             <thead className="sticky top-0 bg-white">
               <tr className="border-b border-gray-200 text-[11px] font-bold uppercase tracking-wider text-black">
                 <th className="px-4 py-3">Date &amp; Time</th>
