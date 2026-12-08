@@ -216,6 +216,7 @@ type CatalogItem = {
   showInBilling?: boolean;
   variantName?: string; // set on billing-only entries expanded from a variant
   baseId?: string; // billing-only entries: the catalog id of the parent product
+  createdAt?: string;
 };
 
 // Variant row while editing the product form (text inputs keep blanks as blanks).
@@ -719,11 +720,6 @@ export default function POSBilling() {
   >("date");
   const [expenseSortOrder, setExpenseSortOrder] = useState<"asc" | "desc">("desc");
 
-  const [inventorySortField, setInventorySortField] = useState<
-    "name" | "price" | "gst"
-  >("name");
-  const [inventorySortOrder, setInventorySortOrder] = useState<"asc" | "desc">("asc");
-
   const [orderSortField, setOrderSortField] = useState<
     "date" | "id" | "name" | "total" | "status"
   >("date");
@@ -819,6 +815,7 @@ export default function POSBilling() {
       nameTa: p.name_ta || undefined,
       variants: p.variants && p.variants.length ? p.variants : undefined,
       showInBilling: p.show_in_billing !== false,
+      createdAt: p.created_at,
     };
   };
 
@@ -3473,7 +3470,11 @@ export default function POSBilling() {
   );
 
   // Inventory-derived data (pure catalog — stock tracking removed).
-  const inventoryProducts = catalog.filter((c) => !c.id.startsWith("default-"));
+  // Listed in the order they were added: first product on top, newest at the bottom.
+  const addedAt = (p: CatalogItem) => new Date(p.createdAt || 0).getTime();
+  const inventoryProducts = catalog
+    .filter((c) => !c.id.startsWith("default-"))
+    .sort((a, b) => addedAt(a) - addedAt(b));
 
   // Products at or below their alert limit; out of stock always counts, even with no limit set.
   const isLowStock = (p: CatalogItem) =>
@@ -3509,17 +3510,6 @@ export default function POSBilling() {
         (p.sku || "").toLowerCase().includes(q) ||
         (p.category || "").toLowerCase().includes(q)
       );
-    })
-    .sort((a, b) => {
-      let comparison = 0;
-      if (inventorySortField === "name") {
-        comparison = (a.name || "").localeCompare(b.name || "");
-      } else if (inventorySortField === "price") {
-        comparison = (a.price ?? 0) - (b.price ?? 0);
-      } else if (inventorySortField === "gst") {
-        comparison = (a.gstRate ?? 0) - (b.gstRate ?? 0);
-      }
-      return inventorySortOrder === "asc" ? comparison : -comparison;
     });
 
   if (isCheckingAuth) {
@@ -3892,47 +3882,56 @@ export default function POSBilling() {
     }
   };
 
-  const exportInventoryCSV = () => {
+  const exportInventoryExcel = () => {
     if (inventoryProducts.length === 0) {
       alert("No products in inventory to export.");
       return;
     }
-    const headers = [
-      "Product ID",
-      "Name",
-      "Description",
-      "Category",
-      "Price",
-    ];
-    const rows = inventoryProducts.map((p) => [
-      p.id,
-      p.name,
-      p.desc || "",
-      p.category || "",
-      p.price ?? "",
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const statusOf = (stock: number, low: boolean) =>
+      stock <= 0 ? "Out of stock" : low ? "Low stock" : "In stock";
+
+    // One row per product; a product with sizes / colours gets a separate row for each of them.
+    const productRows: XlsxCell[][] = inventoryProducts.flatMap((p, i) => {
+      const variants: (ProductVariant | null)[] = p.variants && p.variants.length > 0 ? p.variants : [null];
+      return variants.map((v) => {
+        const price = v ? variantPrice(p, v) : Number(p.price ?? 0);
+        const cost = v ? variantCost(p, v) : Number(p.purchasePrice ?? 0);
+        const stock = Number((v ? v.stock : p.stockQuantity) ?? 0);
+        const limit = v && Number(v.lowStockAlert) > 0 ? Number(v.lowStockAlert) : stockLimitOf(p);
+        return [
+          i + 1,
+          p.name,
+          v ? v.name : "",
+          p.category || "General",
+          p.desc || "",
+          (v ? v.barcode : p.barcode) || "",
+          price,
+          cost,
+          stock,
+          limit,
+          statusOf(stock, v ? stock <= limit : isLowStock(p)),
+          r2(Math.max(0, stock) * price),
+          r2(Math.max(0, stock) * cost),
+          p.showInBilling === false ? "Hidden" : "Visible",
+        ];
+      });
+    });
+
+    const blob = buildXlsxMulti([
+      {
+        sheetName: "Products",
+        headers: ["#", "Product Name", "Size / Colour", "Category", "Description", "Barcode", "Selling Price (₹)", "Cost Price (₹)", "Stock", "Low Stock Alert", "Status", "Stock Value (₹)", "Stock Cost (₹)", "Billing Panel"],
+        rows: productRows,
+        widths: [5, 30, 18, 16, 30, 18, 17, 15, 9, 16, 14, 16, 15, 14],
+      },
     ]);
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row
-          .map((v) => {
-            const s = String(v ?? "");
-            return `"${s.replace(/"/g, '""')}"`;
-          })
-          .join(","),
-      )
-      .join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute(
-      "download",
-      `Inventory_${new Date().toISOString().split("T")[0]}.csv`,
-    );
-    link.style.visibility = "hidden";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Inventory_${new Date().toISOString().split("T")[0]}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -9061,10 +9060,10 @@ export default function POSBilling() {
                   {inventoryView === "products" && (
                     <>
                       <button
-                        onClick={exportInventoryCSV}
+                        onClick={exportInventoryExcel}
                         className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-[#A88426] bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-[#A88426] hover:bg-[#A88426]/10 transition-colors cursor-pointer"
                       >
-                        <Download className="w-4 h-4" /> Export CSV
+                        <Download className="w-4 h-4" /> Export Excel
                       </button>
                       <button
                         onClick={() => {
