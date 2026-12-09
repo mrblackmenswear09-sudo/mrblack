@@ -2491,6 +2491,10 @@ export default function POSBilling() {
   };
 
   const handleDeleteOrder = async (orderId: string) => {
+    if (role !== "admin") {
+      alert("Only the admin can delete invoices.");
+      return;
+    }
     if (
       !window.confirm(
         "Are you sure you want to delete this invoice? This action cannot be undone.",
