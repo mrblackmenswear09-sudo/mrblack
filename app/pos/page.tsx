@@ -5,6 +5,7 @@ import DateParts from "@/app/components/DateParts";
 import { summarizeCashflow, dedupeAdvance, allocatePayment } from "@/lib/paymentSplit";
 import { buildPaymentRows, paymentModeLabel, advancePaymentSummary, upiViaOf } from "@/lib/paymentRows";
 import ExpenseCategoryManager, { type CategoryChanges } from "@/app/components/ExpenseCategoryManager";
+import CategoryPanel from "@/app/components/CategoryPanel";
 import { loadExpenseCategories, applyCategoryChanges as saveCategoryChanges, DEFAULT_EXPENSE_CATEGORIES } from "@/lib/expenseCategories";
 import { buildXlsx, buildXlsxMulti, type XlsxCell } from "@/lib/xlsx";
 import CreditDueNotifier from "@/app/components/CreditDueNotifier";
@@ -599,7 +600,7 @@ export default function POSBilling() {
   const [printPrefs, setPrintPrefs] = useState<{ paper: "thermal" | "a4", size: "58" | "80" | "a4" | "a5" }>({ paper: "thermal", size: "80" });
 
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
-  const [inventoryView, setInventoryView] = useState<"products" | "movements">("products");
+  const [inventoryView, setInventoryView] = useState<"products" | "categories" | "movements">("products");
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [barcodeForProductId, setBarcodeForProductId] = useState<string | null>(null);
   const [pendingBarcode, setPendingBarcode] = useState<string | null>(null);
@@ -954,12 +955,6 @@ export default function POSBilling() {
   const [isSeedingCatalog, setIsSeedingCatalog] = useState(false);
   const [seedResult, setSeedResult] = useState<string | null>(null);
 
-  // Category management (create / rename / delete)
-  const [showCategoryModal, setShowCategoryModal] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState("");
-  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
-  const [editCategoryName, setEditCategoryName] = useState("");
-  const [isSavingCategory, setIsSavingCategory] = useState(false);
 
   // Advance-order receipt modal (shown after creating an advance order)
   const [advanceReceipt, setAdvanceReceipt] = useState<{
@@ -1356,70 +1351,42 @@ export default function POSBilling() {
     }
   };
 
-  const handleAddCategory = async () => {
-    const name = newCategoryName.trim();
-    if (!name) {
-      alert("Please enter a category name.");
-      return;
-    }
-    if (
-      categories.some((c) => c.name.toLowerCase() === name.toLowerCase())
-    ) {
-      alert("That category already exists.");
-      return;
-    }
-    setIsSavingCategory(true);
-    try {
-      await createCategory(name);
-      setNewCategoryName("");
-      await refreshCategories();
-    } catch (err) {
-      console.error("Failed to add category:", err);
-      alert("Could not add the category. Please try again.");
-    } finally {
-      setIsSavingCategory(false);
-    }
+  const reloadCategoriesAndProducts = async () => {
+    await Promise.all([
+      refreshCategories(),
+      fetchProducts().then((data) => setCatalog(data.map(productToCatalogItem))),
+    ]);
   };
 
-  const handleSaveEditCategory = async () => {
-    if (!editingCategoryId) return;
-    const name = editCategoryName.trim();
-    if (!name) {
-      alert("Category name cannot be empty.");
-      return;
+  const assignCategory = async (productIds: string[], categoryName: string) => {
+    for (const id of productIds) {
+      const item = catalog.find((c) => c.id === id);
+      const saved = await editProduct(item?.productId || id, { category: categoryName });
+      if (!saved) throw new Error(`Could not update ${item?.name ?? id}`);
     }
-    setIsSavingCategory(true);
-    try {
-      await renameCategory(editingCategoryId, name);
-      setEditingCategoryId(null);
-      setEditCategoryName("");
-      // Renaming also updates products, so refresh both lists.
-      await Promise.all([
-        refreshCategories(),
-        fetchProducts().then((data) => setCatalog(data.map(productToCatalogItem))),
-      ]);
-    } catch (err) {
-      console.error("Failed to rename category:", err);
-      alert("Could not rename the category. Please try again.");
-    } finally {
-      setIsSavingCategory(false);
-    }
+    await reloadCategoriesAndProducts();
   };
 
-  const handleDeleteCategory = async (cat: Category) => {
-    if (
-      !window.confirm(
-        `Delete category "${cat.name}"? Products already using it keep their category name.`,
-      )
-    )
-      return;
-    try {
-      await removeCategory(cat.id);
-      await refreshCategories();
-    } catch (err) {
-      console.error("Failed to delete category:", err);
-      alert("Could not delete the category. Please try again.");
-    }
+  const createCategoryFromPanel = async (name: string) => {
+    await createCategory(name);
+    await refreshCategories();
+  };
+
+  // Products store the category by name, so renaming or deleting moves them too.
+  const productsIn = (name: string) =>
+    catalog.filter((c) => (c.category || "").toLowerCase() === name.toLowerCase()).map((c) => c.id);
+
+  const renameCategoryAndProducts = async (cat: Category, name: string) => {
+    const ids = productsIn(cat.name);
+    const saved = await renameCategory(cat.id, name);
+    if (!saved) throw new Error("Rename failed");
+    await assignCategory(ids, name);
+  };
+
+  const deleteCategoryAndRelease = async (cat: Category) => {
+    await assignCategory(productsIn(cat.name), "General");
+    await removeCategory(cat.id);
+    await refreshCategories();
   };
 
   // ── Product form: variants ──────────────────────────────────────────
@@ -1520,6 +1487,11 @@ export default function POSBilling() {
     const stockQty = newCatHasVariants
       ? variants.reduce((sum, v) => sum + v.stock, 0)
       : Math.max(0, Math.floor(Number(newCatStock) || 0));
+
+    if (role === "admin" && !newCatCategory.trim()) {
+      alert(categories.length === 0 ? "Create a category first (Inventory → Categories), then add the product." : "Choose a category for this product.");
+      return;
+    }
 
     const productPayload = {
       name: newCatName.trim(),
@@ -3956,139 +3928,6 @@ export default function POSBilling() {
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#000000] flex flex-row font-sans overflow-hidden">
       <CreditDueNotifier />
-      {/* Category Management Modal */}
-      {showCategoryModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.3)] border border-black/10 w-full max-w-md overflow-hidden transform animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between p-5 border-b border-black/10">
-              <div className="flex items-center gap-2">
-                <Tag className="w-5 h-5 text-shop" />
-                <div>
-                  <h3 className="text-base font-black text-black tracking-tight">
-                    Manage Categories
-                  </h3>
-                  <p className="text-[10px] font-semibold text-black/50">
-                    Create, rename or delete product categories
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => {
-                  setShowCategoryModal(false);
-                  setEditingCategoryId(null);
-                  setEditCategoryName("");
-                  setNewCategoryName("");
-                }}
-                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-[#A88426] hover:border-[#A88426] hover:text-white transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-4">
-              {/* Add new category */}
-              <div className="flex items-end gap-2">
-                <div className="flex-1">
-                  <label className="block text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-1.5">
-                    New Category
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g., Shirts, Trousers, Fabrics"
-                    className="w-full bg-white border border-gray-200 hover:border-gray-300 focus:border-[#D4AF37] rounded-lg px-3.5 py-2.5 text-sm font-semibold text-black focus:outline-none transition-colors shadow-xs"
-                    value={newCategoryName}
-                    onChange={(e) => setNewCategoryName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleAddCategory();
-                    }}
-                  />
-                </div>
-                <button
-                  onClick={handleAddCategory}
-                  disabled={isSavingCategory}
-                  className="py-2.5 px-4 bg-[#A88426] hover:bg-[#8A6A1E] text-white rounded-lg font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  {isSavingCategory ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Plus className="w-4 h-4" />
-                  )}
-                  Add
-                </button>
-              </div>
-
-              {/* Category list */}
-              <div className="border border-black/10 rounded-lg divide-y divide-black/5 max-h-[320px] overflow-y-auto">
-                {categories.length === 0 ? (
-                  <div className="p-6 text-center text-xs font-semibold text-black/50">
-                    No categories yet. Add your first one above.
-                  </div>
-                ) : (
-                  categories.map((cat) => (
-                    <div
-                      key={cat.id}
-                      className="flex items-center justify-between gap-2 p-2.5"
-                    >
-                      {editingCategoryId === cat.id ? (
-                        <>
-                          <input
-                            type="text"
-                            className="flex-1 bg-white border border-black/15 focus:border-[#D4AF37] rounded-lg px-3 py-1.5 text-sm font-semibold text-black focus:outline-none"
-                            value={editCategoryName}
-                            onChange={(e) => setEditCategoryName(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") handleSaveEditCategory();
-                            }}
-                            autoFocus
-                          />
-                          <button
-                            onClick={handleSaveEditCategory}
-                            disabled={isSavingCategory}
-                            className="text-[10px] font-bold text-white bg-[#16A34A] hover:bg-[#15803D] px-2.5 py-1.5 rounded uppercase tracking-wider transition-colors cursor-pointer"
-                          >
-                            Save
-                          </button>
-                          <button
-                            onClick={() => {
-                              setEditingCategoryId(null);
-                              setEditCategoryName("");
-                            }}
-                            className="text-[10px] font-bold text-black/70 hover:text-black bg-black/5 hover:bg-black/10 px-2.5 py-1.5 rounded uppercase tracking-wider transition-colors cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <span className="flex-1 text-sm font-bold text-black truncate">
-                            {cat.name}
-                          </span>
-                          <button
-                            onClick={() => {
-                              setEditingCategoryId(cat.id);
-                              setEditCategoryName(cat.name);
-                            }}
-                            className="text-[10px] font-bold text-shop hover:text-white hover:bg-[#A88426] border border-[#D4AF37]/30 px-2.5 py-1.5 rounded uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center gap-1"
-                          >
-                            <Pencil className="w-3 h-3" /> Edit
-                          </button>
-                          <button
-                            onClick={() => handleDeleteCategory(cat)}
-                            className="text-[10px] font-bold text-[#DC2626] hover:text-white hover:bg-[#DC2626] border border-[#DC2626]/30 px-2.5 py-1.5 rounded uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center gap-1"
-                          >
-                            <Trash2 className="w-3 h-3" /> Delete
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Catalog Modal */}
       {showCatalogModal && (() => {
         const closeCatalog = () => {
@@ -4163,20 +4002,30 @@ export default function POSBilling() {
                   </div>
                   <div>
                     <label className={pfLabel}>Category</label>
-                    <input
-                      type="text"
-                      list="catalog-category-list"
-                      placeholder="e.g., Shirts, Trousers"
-                      className={pfInput}
-                      value={newCatCategory}
-                      onChange={(e) => setNewCatCategory(e.target.value)}
-                    />
-                    <datalist id="catalog-category-list">
+                    <select className={pfInput} value={newCatCategory} onChange={(e) => setNewCatCategory(e.target.value)}>
+                      <option value="">Select a category</option>
+                      {newCatCategory && !categories.some((c) => c.name === newCatCategory) && (
+                        <option value={newCatCategory}>{newCatCategory}</option>
+                      )}
                       {categories.map((c) => (
-                        <option key={c.id} value={c.name} />
+                        <option key={c.id} value={c.name}>{c.name}</option>
                       ))}
-                    </datalist>
-                    <p className={pfHint}>Pick one or type a new category.</p>
+                    </select>
+                    {role === "admin" ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowCatalogModal(false);
+                          setActiveTab("inventory");
+                          setInventoryView("categories");
+                        }}
+                        className={`${pfHint} underline cursor-pointer`}
+                      >
+                        {categories.length === 0 ? "No categories yet. Create one first" : "Create or manage categories"}
+                      </button>
+                    ) : (
+                      <p className={pfHint}>Categories are created by the admin in Inventory.</p>
+                    )}
                   </div>
                   <div>
                     <label className={pfLabel}>Description / Notes</label>
@@ -9069,6 +8918,7 @@ export default function POSBilling() {
                     <span className="hidden text-[9px] font-black text-black uppercase tracking-wider px-2 sm:inline">View:</span>
                     {([
                       ["products", "Products & Stock", Boxes],
+                      ["categories", "Categories", Tag],
                       ["movements", "Stock Movements", History],
                     ] as const).map(([key, label, Icon]) => (
                       <button
@@ -9098,17 +8948,6 @@ export default function POSBilling() {
                         className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-black/10 bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-black hover:border-[#A88426] hover:text-[#A88426] transition-colors cursor-pointer"
                       >
                         <ScanBarcode className="w-4 h-4" /> Barcode
-                      </button>
-                      <button
-                        onClick={() => {
-                          setNewCategoryName("");
-                          setEditingCategoryId(null);
-                          setEditCategoryName("");
-                          setShowCategoryModal(true);
-                        }}
-                        className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-black/10 bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-black hover:border-[#A88426] hover:text-[#A88426] transition-colors cursor-pointer"
-                      >
-                        <Tag className="w-4 h-4" /> Categories
                       </button>
                       <button
                         onClick={() => setShowStockAlertSettings(true)}
@@ -9151,6 +8990,30 @@ export default function POSBilling() {
         {role === "admin" && activeTab === "inventory" && inventoryView === "movements" && (
           <div className="flex-1 max-w-[1400px] mx-auto w-full pb-8 pr-2">
             <StockMovements />
+          </div>
+        )}
+
+        {role === "admin" && activeTab === "inventory" && inventoryView === "categories" && (
+          <div className="flex-1 max-w-[1400px] mx-auto w-full pb-8 pr-2">
+            <CategoryPanel
+              categories={categories}
+              products={inventoryProducts.map((p) => ({ id: p.id, name: p.name, category: p.category, price: p.price ?? 0, stock: Number(p.stockQuantity ?? 0) }))}
+              onCreate={createCategoryFromPanel}
+              onRename={renameCategoryAndProducts}
+              onDelete={deleteCategoryAndRelease}
+              onAssign={assignCategory}
+              onAddProduct={(categoryName) => {
+                resetCatalogForm();
+                setNewCatCategory(categoryName);
+                setEditingCatalogId(null);
+                setCatalogTargetRowId(null);
+                setShowCatalogModal(true);
+              }}
+              onEditProduct={(id) => {
+                const item = catalog.find((c) => c.id === id);
+                if (item) openEditCatalog(item);
+              }}
+            />
           </div>
         )}
 
