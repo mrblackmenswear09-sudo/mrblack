@@ -43,7 +43,7 @@ export interface BarcodeSettings {
 
 export const DEFAULT_BARCODE_SETTINGS: BarcodeSettings = {
   printerType: 'label',
-  selectedSizeId: '2_38x25',
+  selectedSizeId: '1_50x25',
   showSalePrice: true,
   showCompanyName: true,
   showItemName: true,
