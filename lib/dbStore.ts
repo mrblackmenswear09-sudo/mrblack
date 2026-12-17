@@ -201,17 +201,6 @@ export const dbStore = {
     const trimmed = name.trim();
     if (isSupabaseConfigured) {
       try {
-        // A deleted category is only switched off and its name is unique, so re-adding it switches it back on.
-        const { data: revived } = await supabase
-          .from('categories')
-          .update({ is_active: true })
-          .eq('name_en', trimmed)
-          .select()
-          .maybeSingle();
-        if (revived) {
-          return { id: String(revived.id), name: revived.name_en, created_at: revived.created_at };
-        }
-
         const { data, error } = await supabase
           .from('categories')
           .insert({ name_en: trimmed, is_active: true })
