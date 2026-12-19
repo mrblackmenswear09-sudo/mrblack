@@ -51,7 +51,7 @@ export const DEFAULT_BARCODE_SETTINGS: BarcodeSettings = {
   showCompanyName: true,
   showItemName: true,
   showDiscount: false,
-  labelRotation: 90,
+  labelRotation: 270,
 }
 
 const SETTINGS_KEY = 'mrblack_barcode_settings'
