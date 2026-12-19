@@ -444,12 +444,23 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
     // Page = one full roll row: all labels across + the blank die-cut space below the row
     const rowGapMm = isThermal ? currentSizeConfig.verticalGapMm || 0 : 0
     const pageHeightMm = currentSizeConfig.heightMm + rowGapMm
+    // Label-roll printers that feed sideways: the page is sent turned, and each label is
+    // turned back on it so it prints upright.
+    const rotation = isThermal ? settings.labelRotation || 0 : 0
+    const rowWidthMm = currentSizeConfig.widthMm * columns + gapMm * (columns - 1)
+    const pageWmm = rotation ? pageHeightMm : rowWidthMm
+    const pageHmm = rotation ? rowWidthMm : pageHeightMm
 
     if (isThermal) {
       const rows: string[] = []
       for (let i = 0; i < allStickers.length; i += columns) {
         const rowStickers = allStickers.slice(i, i + columns)
-        rows.push(`<div class="sticker-row">${rowStickers.join('')}</div>`)
+        const cells = rotation
+          ? rowStickers
+              .map((st, j) => `<div class="rot-cell" style="top:${(j * (currentSizeConfig.widthMm + gapMm)).toFixed(2)}mm">${st}</div>`)
+              .join('')
+          : rowStickers.join('')
+        rows.push(`<div class="sticker-row">${cells}</div>`)
       }
       bodyContent = rows.join('')
     } else {
@@ -471,7 +482,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
             @page {
               ${
                 isThermal
-                  ? `size: ${(currentSizeConfig.widthMm * columns + gapMm * (columns - 1)).toFixed(2)}mm ${pageHeightMm.toFixed(2)}mm; margin: 0mm !important; marks: none !important;`
+                  ? `size: ${pageWmm.toFixed(2)}mm ${pageHmm.toFixed(2)}mm; margin: 0mm !important; marks: none !important;`
                   : `size: A4 portrait; margin: 10mm !important;`
               }
             }
@@ -499,13 +510,21 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
               flex-direction: row;
               align-items: flex-start;
               gap: ${gapMm}mm;
-              width: ${(currentSizeConfig.widthMm * columns + gapMm * (columns - 1)).toFixed(2)}mm;
-              ${isThermal ? `height: ${pageHeightMm.toFixed(2)}mm; overflow: hidden; justify-content: flex-start;` : ''}
+              width: ${pageWmm.toFixed(2)}mm;
+              ${isThermal ? `height: ${pageHmm.toFixed(2)}mm; overflow: hidden; justify-content: flex-start; position: relative;` : ''}
               break-inside: avoid !important;
               page-break-inside: avoid !important;
             }
             .sticker-row + .sticker-row {
               ${isThermal ? 'break-before: page !important; page-break-before: always !important;' : ''}
+            }
+            .rot-cell {
+              position: absolute;
+              left: 0;
+              width: ${currentSizeConfig.widthMm}mm;
+              height: ${currentSizeConfig.heightMm}mm;
+              transform-origin: 0 0;
+              transform: ${rotation === 270 ? `translateY(${currentSizeConfig.widthMm}mm) rotate(-90deg)` : `translateX(${currentSizeConfig.heightMm}mm) rotate(90deg)`};
             }
             .label-sticker {
               width: ${currentSizeConfig.widthMm}mm !important;

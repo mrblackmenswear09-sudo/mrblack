@@ -222,6 +222,32 @@ export const BarcodeSettingsDrawer: React.FC<BarcodeSettingsDrawerProps> = ({
                 </div>
               </div>
 
+              {/* Turn */}
+              {settings.printerType === 'label' && (
+                <div>
+                  {sectionTitle('2b', 'Turn Label', 'If it prints sideways')}
+                  <div className="grid grid-cols-3 gap-2">
+                    {([[0, 'As shown'], [90, 'Turn right'], [270, 'Turn left']] as const).map(([deg, text]) => {
+                      const on = (settings.labelRotation || 0) === deg
+                      return (
+                        <button
+                          key={deg}
+                          type="button"
+                          onClick={() => {
+                            const updated: BarcodeSettings = { ...settings, labelRotation: deg }
+                            saveStoredBarcodeSettings(updated)
+                            onUpdateSettings(updated)
+                          }}
+                          className={`rounded-xl border py-2.5 text-[10px] font-black uppercase tracking-wider cursor-pointer transition-colors ${on ? 'border-[#A88426] bg-[#FBF3DE] text-[#8A6A1E]' : 'border-black/10 bg-white text-black/60'}`}
+                        >
+                          {text}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Fields */}
               <div>
                 {sectionTitle('3', 'Print On Label')}

@@ -20,6 +20,7 @@ export interface LabelSizeConfig {
 export const DEFAULT_LABEL_SIZES: LabelSizeConfig[] = [
   { id: '2_38x25', name: '38 × 25 mm (Tag / Jewelry)', labelsPerRow: 1, widthMm: 38, heightMm: 25, horizontalGapMm: 0 },
   { id: '1_50x25', name: '50 × 25 mm (Standard Compact)', labelsPerRow: 1, widthMm: 50, heightMm: 25, horizontalGapMm: 0 },
+  { id: '1_50x30', name: '50 × 30 mm (Label Roll)', labelsPerRow: 1, widthMm: 50, heightMm: 30, horizontalGapMm: 0 },
   { id: '2_50x25', name: '50 × 38 mm (Retail Standard)', labelsPerRow: 1, widthMm: 50, heightMm: 38, horizontalGapMm: 0 },
   { id: '1_60x40', name: '60 × 40 mm (Shipping)', labelsPerRow: 1, widthMm: 60, heightMm: 40, horizontalGapMm: 0 },
   { id: '1_100x50', name: '100 × 50 mm (Large Carton / Box)', labelsPerRow: 1, widthMm: 100, heightMm: 50, horizontalGapMm: 0 },
@@ -39,15 +40,18 @@ export interface BarcodeSettings {
   showCompanyName: boolean
   showItemName: boolean
   showDiscount: boolean
+  /** Turn the label on the page: this printer feeds labels sideways. 0 = as shown. */
+  labelRotation: 0 | 90 | 270
 }
 
 export const DEFAULT_BARCODE_SETTINGS: BarcodeSettings = {
   printerType: 'label',
-  selectedSizeId: '1_50x25',
+  selectedSizeId: '1_50x30',
   showSalePrice: true,
   showCompanyName: true,
   showItemName: true,
   showDiscount: false,
+  labelRotation: 90,
 }
 
 const SETTINGS_KEY = 'mrblack_barcode_settings'
