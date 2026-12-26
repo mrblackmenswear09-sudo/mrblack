@@ -446,7 +446,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
     const columns = isThermal ? Math.max(1, currentSizeConfig.labelsPerRow || 1) : 1
     const gapMm = currentSizeConfig.horizontalGapMm || 0
     // Page = one full roll row: all labels across + the blank die-cut space below the row
-    const rowGapMm = isThermal ? currentSizeConfig.verticalGapMm || 0 : 0
+    const rowGapMm = isThermal ? (typeof settings.labelGapMm === 'number' ? settings.labelGapMm : currentSizeConfig.verticalGapMm || 0) : 0
     const pageHeightMm = currentSizeConfig.heightMm + rowGapMm
     // Label-roll printers that feed sideways: the page is sent turned, and each label is
     // turned back on it so it prints upright.

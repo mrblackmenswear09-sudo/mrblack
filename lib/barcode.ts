@@ -48,6 +48,8 @@ export interface BarcodeSettings {
   paddingMm: number
   barcodeHeightPct: number
   barcodeWidthPct: number
+  /** Blank gap between labels on the roll (mm); the printer feeds label + gap per label. */
+  labelGapMm: number
 }
 
 export const DEFAULT_BARCODE_SETTINGS: BarcodeSettings = {
@@ -63,6 +65,7 @@ export const DEFAULT_BARCODE_SETTINGS: BarcodeSettings = {
   paddingMm: 2,
   barcodeHeightPct: 85,
   barcodeWidthPct: 100,
+  labelGapMm: 3,
 }
 
 const SETTINGS_KEY = 'mrblack_barcode_settings'

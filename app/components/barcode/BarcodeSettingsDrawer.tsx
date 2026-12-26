@@ -258,6 +258,7 @@ export const BarcodeSettingsDrawer: React.FC<BarcodeSettingsDrawerProps> = ({
                       ['offsetXmm', 'Move right', 'mm', 0.5, -10, 10, 0],
                       ['offsetYmm', 'Move down', 'mm', 0.5, -10, 10, 0],
                       ['paddingMm', 'Side space', 'mm', 0.5, 0, 8, 2],
+                      ['labelGapMm', 'Gap between labels', 'mm', 0.5, 0, 10, 3],
                       ['barcodeHeightPct', 'Barcode height', '%', 5, 40, 150, 85],
                       ['barcodeWidthPct', 'Barcode width', '%', 5, 40, 150, 100],
                     ] as const).map(([key, label, unit, step, min, max, dflt]) => {
@@ -283,7 +284,7 @@ export const BarcodeSettingsDrawer: React.FC<BarcodeSettingsDrawerProps> = ({
                       type="button"
                       onClick={() => {
                         const d = DEFAULT_BARCODE_SETTINGS
-                        const updated: BarcodeSettings = { ...settings, offsetXmm: d.offsetXmm, offsetYmm: d.offsetYmm, paddingMm: d.paddingMm, barcodeHeightPct: d.barcodeHeightPct, barcodeWidthPct: d.barcodeWidthPct }
+                        const updated: BarcodeSettings = { ...settings, offsetXmm: d.offsetXmm, offsetYmm: d.offsetYmm, paddingMm: d.paddingMm, barcodeHeightPct: d.barcodeHeightPct, barcodeWidthPct: d.barcodeWidthPct, labelGapMm: d.labelGapMm }
                         saveStoredBarcodeSettings(updated)
                         onUpdateSettings(updated)
                       }}
