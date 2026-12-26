@@ -932,6 +932,8 @@ export default function POSBilling() {
   const [selectedOrder, setSelectedOrder] = useState<CompletedOrder | null>(
     null,
   );
+  // Analytics: the Profit card opens the profit details.
+  const [showProfitModal, setShowProfitModal] = useState(false);
   // Order Details: fixing a wrong mobile number on a saved bill.
   const [editingOrderPhone, setEditingOrderPhone] = useState<string | null>(null);
   const [savingOrderPhone, setSavingOrderPhone] = useState(false);
@@ -7316,7 +7318,7 @@ export default function POSBilling() {
             </div>
 
                 {/* Profit: after sales (sold) and before sales (stock on the shelf) */}
-                {analyticsSubTab !== "coupons" && (() => {
+                {showProfitModal && (() => {
                   const inr = (n: number) =>
                     `${n < 0 ? "−" : ""}₹${Math.abs(Math.round(n * 100) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
                   const row = (label: string, value: string, tone = "text-[#000000]", bold = false) => (
@@ -7327,7 +7329,20 @@ export default function POSBilling() {
                   );
                   const ps = profitSummary;
                   return (
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" onClick={() => setShowProfitModal(false)}>
+                    <div className="bg-[#F6F5F1] rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90dvh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-between gap-3 border-b border-black/10 bg-white px-5 py-3 rounded-t-2xl sticky top-0 z-10">
+                      <h3 className="text-lg font-black tracking-tight text-black">Profit</h3>
+                      <button
+                        type="button"
+                        onClick={() => setShowProfitModal(false)}
+                        className="w-9 h-9 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-[#A88426] hover:border-[#A88426] hover:text-white transition-colors cursor-pointer"
+                        aria-label="Close"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4">
                       <div className="bg-white border border-[#D4AF37]/40 rounded-xl p-4 shadow-sm">
                         <div className="flex items-center justify-between mb-2">
                           <span className="text-[10px] font-black uppercase tracking-wider text-shop">Profit After Sales</span>
@@ -7359,6 +7374,8 @@ export default function POSBilling() {
                           This is today&apos;s stock only. The profit above covers what has already been sold in the chosen period.
                         </p>
                       </div>
+                    </div>
+                    </div>
                     </div>
                   );
                 })()}
@@ -7947,6 +7964,32 @@ export default function POSBilling() {
                       From completed bills
                     </div>
                   </div>
+
+                  {/* Profit: opens the cost / sales / stock profit details */}
+                  <button
+                    type="button"
+                    onClick={() => setShowProfitModal(true)}
+                    className="text-left bg-white border border-[#D4AF37]/40 rounded-xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer"
+                  >
+                    <div className="flex justify-between items-start mb-3">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
+                        Profit
+                      </span>
+                      <div className="w-6 h-6 rounded-full bg-[#10B981]/10 flex items-center justify-center">
+                        <TrendingUp className="w-3 h-3 text-[#10B981] animate-pop" />
+                      </div>
+                    </div>
+                    <div className={`text-xl font-black mb-1 ${profitSummary.gross >= 0 ? "text-[#059669]" : "text-rose-600"}`}>
+                      {profitSummary.gross < 0 ? "−" : ""}₹
+                      {Math.abs(profitSummary.gross).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </div>
+                    <div className="text-[9px] text-[#000000] font-semibold">
+                      {profitSummary.margin.toFixed(1)}% margin · tap for details
+                    </div>
+                  </button>
 
                   {/* Top Product - only shown in All Bills; omitted in GST and Non-GST */}
                   {analyticsGstFilter === "all" && (
