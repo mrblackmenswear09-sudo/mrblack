@@ -403,15 +403,22 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
     selectedItems.forEach((item) => {
       const count = Math.max(1, item.noOfLabels)
       const fullTitle = `${item.productName}${item.variantName ? ` (${item.variantName})` : ''}`
-      const svgMarkup = generateBarcodeSvgString(item.barcodeValue, {
+      // Bars only (the number is its own line, as in the on-screen label), stretched to fill the box.
+      const rawSvg = generateBarcodeSvgString(item.barcodeValue, {
         width: barcodeBarWidth,
         height: barcodeHeightPx,
         fontSize: barcodeFontSize,
         font: 'Arial, sans-serif',
         margin: 0,
         textMargin: 1.5,
-        displayValue: true,
+        displayValue: false,
       })
+      const svgW = /<svg[^>]*\swidth="([\d.]+)/.exec(rawSvg)?.[1]
+      const svgH = /<svg[^>]*\sheight="([\d.]+)/.exec(rawSvg)?.[1]
+      const svgMarkup = rawSvg.replace(
+        '<svg',
+        `<svg preserveAspectRatio="none"${/viewBox=/.test(rawSvg) || !svgW || !svgH ? '' : ` viewBox="0 0 ${svgW} ${svgH}"`}`,
+      )
       for (let i = 0; i < count; i++) {
         // Print exactly what is in the queue row's boxes (header, line 1-4), as edited.
         const header = esc(item.header.trim() || BRAND_EN)
@@ -419,18 +426,16 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
         const tag = esc(item.line2.trim())
         const price = esc(item.line3.trim() || `₹${item.price}`)
         const extra = esc(item.line4.trim())
-        const showFooter = Boolean(tag) || settings.showSalePrice
         allStickers.push(`
           <div class="label-sticker">
             ${settings.showCompanyName ? `<div class="header">${header}</div>` : ''}
-            ${settings.showItemName ? `<div class="prod-title">${title}</div>` : ''}
             <div class="barcode-box">
               ${svgMarkup}
             </div>
-            ${showFooter ? `<div class="footer${tag && settings.showSalePrice ? '' : ' single'}">
-              ${tag ? `<span class="tag">${tag}</span>` : ''}
-              ${settings.showSalePrice ? `<span class="price">${price}</span>` : ''}
-            </div>` : ''}
+            <div class="code-line">${esc(item.barcodeValue)}</div>
+            ${settings.showItemName ? `<div class="prod-title">${title}</div>` : ''}
+            ${tag ? `<div class="tag">${tag}</div>` : ''}
+            ${settings.showSalePrice ? `<div class="price">${price}</div>` : ''}
             ${extra ? `<div class="extra">${extra}</div>` : ''}
           </div>
         `)
@@ -561,6 +566,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
               justify-content: space-between;
               align-items: center;
               text-align: center;
+              gap: 0.3mm;
               overflow: hidden;
               flex-shrink: 0;
               break-inside: avoid !important;
@@ -584,7 +590,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
               overflow: hidden;
               text-overflow: ellipsis;
               max-width: 98%;
-              margin-top: 0.3mm;
+              flex-shrink: 0;
               color: #000;
               line-height: 1.1;
             }
@@ -601,10 +607,16 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
             .barcode-box svg {
               display: block;
               margin: 0 auto;
-              max-width: 98%;
-              max-height: 100%;
-              width: auto;
-              height: auto;
+              width: ${Math.min(100, Math.round(88 * pct(settings.barcodeWidthPct, 100)))}%;
+              height: ${Math.min(100, Math.round(100 * pct(settings.barcodeHeightPct, 85) / 0.85))}%;
+            }
+            .code-line {
+              font-size: ${barcodeFontSize}px;
+              font-weight: 700;
+              letter-spacing: 0.18em;
+              line-height: 1.1;
+              flex-shrink: 0;
+              white-space: nowrap;
             }
             .footer {
               width: 100%;
@@ -639,12 +651,15 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
               white-space: nowrap;
               overflow: hidden;
               text-overflow: ellipsis;
-              margin-right: 1mm;
+              max-width: 98%;
+              line-height: 1.1;
+              flex-shrink: 0;
             }
             .price {
               font-size: ${priceFontSize};
               font-weight: 900;
               white-space: nowrap;
+              line-height: 1.1;
               flex-shrink: 0;
               color: #000;
             }
