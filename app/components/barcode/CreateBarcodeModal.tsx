@@ -382,7 +382,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
     // Proportional barcode sizing preventing detail overlaps
     const barcodeHeightPx = Math.max(16, Math.round(currentSizeConfig.heightMm * 0.32 * 3.7795))
     const printableWidthPx = Math.max(30, (currentSizeConfig.widthMm - 4) * 3.7795)
-    const barcodeBarWidth = Math.max(0.80, Math.min(1.70, Math.round((printableWidthPx / 120) * 100) / 100))
+    const barcodeBarWidth = Math.max(1.0, Math.min(1.9, Math.round((printableWidthPx / 120) * 100) / 100 + 0.2))
     const barcodeFontSize = Math.max(6, Math.min(9.5, Math.round(currentSizeConfig.heightMm * 0.20 * 10) / 10))
 
     const headerFontSize = isSmall ? '7pt' : isLarge ? '10.5pt' : '8.5pt'
@@ -518,6 +518,15 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
             .sticker-row + .sticker-row {
               ${isThermal ? 'break-before: page !important; page-break-before: always !important;' : ''}
             }
+            .label-sticker, .label-sticker * {
+              color: #000 !important;
+              -webkit-text-stroke: 0.25pt #000;
+            }
+            .barcode-box svg rect, .barcode-box svg path {
+              stroke: #000;
+              stroke-width: 0.3px;
+              shape-rendering: crispEdges;
+            }
             .rot-cell {
               position: absolute;
               left: 0;
@@ -556,7 +565,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
             }
             .prod-title {
               font-size: ${titleFontSize};
-              font-weight: 700;
+              font-weight: 900;
               white-space: nowrap;
               overflow: hidden;
               text-overflow: ellipsis;
@@ -588,7 +597,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
               display: flex;
               justify-content: space-between;
               align-items: center;
-              border-top: 0.6pt solid #000;
+              border-top: 0.9pt solid #000;
               padding-top: 0.5mm;
               line-height: 1;
               flex-shrink: 0;
@@ -598,7 +607,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
             }
             .extra {
               font-size: ${tagFontSize};
-              font-weight: 600;
+              font-weight: 800;
               color: #000;
               line-height: 1.1;
               margin-top: 0.3mm;
@@ -610,7 +619,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
             }
             .tag {
               font-size: ${tagFontSize};
-              font-weight: 700;
+              font-weight: 900;
               color: #000;
               min-width: 0;
               white-space: nowrap;
