@@ -384,12 +384,12 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
     const barcodeHeightPx = Math.max(14, Math.round(currentSizeConfig.heightMm * 0.32 * 3.7795 * pct(settings.barcodeHeightPct, 85)))
     const printableWidthPx = Math.max(30, (currentSizeConfig.widthMm - 4) * 3.7795)
     const barcodeBarWidth = Math.max(0.6, Math.round(Math.max(1.0, Math.min(1.9, Math.round((printableWidthPx / 120) * 100) / 100 + 0.2)) * pct(settings.barcodeWidthPct, 100) * 100) / 100)
-    const barcodeFontSize = Math.max(9, Math.min(11, Math.round(currentSizeConfig.heightMm * 0.30 * 10) / 10))
+    const barcodeFontSize = Math.max(10, Math.min(12, Math.round(currentSizeConfig.heightMm * 0.34 * 10) / 10))
 
-    const headerFontSize = isSmall ? '7pt' : isLarge ? '10.5pt' : '8.5pt'
-    const titleFontSize = isSmall ? '6pt' : isLarge ? '9pt' : '7.5pt'
-    const tagFontSize = isSmall ? '5.5pt' : isLarge ? '8.5pt' : '7pt'
-    const priceFontSize = isSmall ? '8pt' : isLarge ? '12pt' : '9.5pt'
+    const headerFontSize = isSmall ? '7.5pt' : isLarge ? '10.5pt' : '9pt'
+    const titleFontSize = isSmall ? '7pt' : isLarge ? '10pt' : '8.5pt'
+    const tagFontSize = isSmall ? '7pt' : isLarge ? '9.5pt' : '8pt'
+    const priceFontSize = isSmall ? '8.5pt' : isLarge ? '12pt' : '10pt'
     const edge = typeof settings.paddingMm === 'number' ? settings.paddingMm : 2
     const stickerPadding = `${Math.max(0.4, edge * 0.5).toFixed(2)}mm ${edge.toFixed(2)}mm`
     const shiftX = settings.offsetXmm || 0
@@ -524,14 +524,14 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
             }
             .label-sticker, .label-sticker * {
               color: #000 !important;
-              -webkit-text-stroke: 0.25pt #000;
+              font-family: Arial, Helvetica, sans-serif !important;
+              text-rendering: optimizeLegibility;
+              -webkit-font-smoothing: none;
             }
             .barcode-box svg text {
-              font-weight: 900 !important;
+              font-weight: 700 !important;
               fill: #000 !important;
-              stroke: #000;
-              stroke-width: 0.5px;
-              letter-spacing: 0.3px;
+              letter-spacing: 0.4px;
             }
             .barcode-box svg rect, .barcode-box svg path {
               stroke: #000;
@@ -579,7 +579,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
             }
             .prod-title {
               font-size: ${titleFontSize};
-              font-weight: 900;
+              font-weight: 700;
               white-space: nowrap;
               overflow: hidden;
               text-overflow: ellipsis;
@@ -621,7 +621,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
             }
             .extra {
               font-size: ${tagFontSize};
-              font-weight: 800;
+              font-weight: 700;
               color: #000;
               line-height: 1.1;
               margin-top: 0.3mm;
@@ -633,7 +633,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
             }
             .tag {
               font-size: ${tagFontSize};
-              font-weight: 900;
+              font-weight: 700;
               color: #000;
               min-width: 0;
               white-space: nowrap;
