@@ -7,6 +7,7 @@ import {
   type BarcodeSettings,
   type LabelSizeConfig,
   DEFAULT_LABEL_SIZES,
+  DEFAULT_BARCODE_SETTINGS,
   getStoredCustomSizes,
   deleteStoredCustomSize,
   saveStoredBarcodeSettings,
@@ -244,6 +245,52 @@ export const BarcodeSettingsDrawer: React.FC<BarcodeSettingsDrawerProps> = ({
                         </button>
                       )
                     })}
+                  </div>
+                </div>
+              )}
+
+              {/* Fine tune */}
+              {settings.printerType === 'label' && (
+                <div>
+                  {sectionTitle('2c', 'Fine Tune', 'Adjust, then print one')}
+                  <div className="divide-y divide-black/5 overflow-hidden rounded-2xl border border-black/10 bg-white">
+                    {([
+                      ['offsetXmm', 'Move right', 'mm', 0.5, -10, 10, 0],
+                      ['offsetYmm', 'Move down', 'mm', 0.5, -10, 10, 0],
+                      ['paddingMm', 'Side space', 'mm', 0.5, 0, 8, 2],
+                      ['barcodeHeightPct', 'Barcode height', '%', 5, 40, 150, 85],
+                      ['barcodeWidthPct', 'Barcode width', '%', 5, 40, 150, 100],
+                    ] as const).map(([key, label, unit, step, min, max, dflt]) => {
+                      const value = typeof settings[key] === 'number' ? (settings[key] as number) : dflt
+                      const set = (n: number) => {
+                        const next = Math.min(max, Math.max(min, Math.round(n * 100) / 100))
+                        const updated: BarcodeSettings = { ...settings, [key]: next }
+                        saveStoredBarcodeSettings(updated)
+                        onUpdateSettings(updated)
+                      }
+                      return (
+                        <div key={key} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                          <span className="text-[11px] font-black text-black">{label}</span>
+                          <span className="flex items-center gap-2">
+                            <button type="button" onClick={() => set(value - step)} className="h-7 w-7 rounded-lg border border-black/10 text-sm font-black cursor-pointer" aria-label={`${label} less`}>−</button>
+                            <span className="w-14 text-center text-[11px] font-black tabular-nums">{value}{unit}</span>
+                            <button type="button" onClick={() => set(value + step)} className="h-7 w-7 rounded-lg border border-black/10 text-sm font-black cursor-pointer" aria-label={`${label} more`}>+</button>
+                          </span>
+                        </div>
+                      )
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const d = DEFAULT_BARCODE_SETTINGS
+                        const updated: BarcodeSettings = { ...settings, offsetXmm: d.offsetXmm, offsetYmm: d.offsetYmm, paddingMm: d.paddingMm, barcodeHeightPct: d.barcodeHeightPct, barcodeWidthPct: d.barcodeWidthPct }
+                        saveStoredBarcodeSettings(updated)
+                        onUpdateSettings(updated)
+                      }}
+                      className="w-full px-3.5 py-2.5 text-left text-[10px] font-black uppercase tracking-wider text-[#8A6A1E] hover:bg-[#FCFBF7] cursor-pointer"
+                    >
+                      Reset fine tune
+                    </button>
                   </div>
                 </div>
               )}

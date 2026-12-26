@@ -42,6 +42,12 @@ export interface BarcodeSettings {
   showDiscount: boolean
   /** Turn the label on the page: this printer feeds labels sideways. 0 = as shown. */
   labelRotation: 0 | 90 | 270
+  /** Fine tuning for the printer: shift the print (mm, label's own right/down), edge padding (mm), barcode size (%). */
+  offsetXmm: number
+  offsetYmm: number
+  paddingMm: number
+  barcodeHeightPct: number
+  barcodeWidthPct: number
 }
 
 export const DEFAULT_BARCODE_SETTINGS: BarcodeSettings = {
@@ -52,6 +58,11 @@ export const DEFAULT_BARCODE_SETTINGS: BarcodeSettings = {
   showItemName: true,
   showDiscount: false,
   labelRotation: 270,
+  offsetXmm: 0,
+  offsetYmm: 0,
+  paddingMm: 2,
+  barcodeHeightPct: 85,
+  barcodeWidthPct: 100,
 }
 
 const SETTINGS_KEY = 'mrblack_barcode_settings'
