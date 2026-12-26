@@ -281,6 +281,12 @@ export async function markCreditOrderPaid(orderId: string): Promise<void> {
   return await dbStore.markCreditOrderPaid(orderId);
 }
 
+export async function updateOrderPhone(orderId: string, phone: string): Promise<void> {
+  const clean = String(phone || "").replace(/\D/g, "").slice(-10);
+  if (clean.length !== 10) throw new Error("Enter a 10-digit mobile number");
+  return await dbStore.updateOrderPhone(orderId, clean);
+}
+
 export async function updateCreditDueDate(orderId: string, dueDate: string): Promise<void> {
   return await dbStore.updateCreditDueDate(orderId, dueDate);
 }

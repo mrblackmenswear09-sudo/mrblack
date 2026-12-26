@@ -92,6 +92,68 @@ async function logStockMovement(input: {
   }
 }
 
+/**
+ * A bill was deleted: put its units back into stock. Order items only keep the name, so each
+ * one is matched to its product by name ("Product" or "Product (Variant)"); custom items that
+ * match nothing are skipped. Logged as a RETURN so Stock Movements shows where the units came from.
+ */
+async function restoreStockForDeletedBill(
+  items: { name: string; quantity: number }[],
+  reference: string,
+): Promise<void> {
+  if (!isSupabaseConfigured || items.length === 0) return;
+  try {
+    const { data: products } = await supabase.from('products').select('*');
+    if (!products) return;
+    for (const item of items) {
+      const qty = Math.floor(Number(item.quantity) || 0);
+      const wanted = String(item.name || '').trim().toLowerCase();
+      if (qty <= 0 || !wanted) continue;
+      let prod: any = null;
+      let variantName: string | null = null;
+      for (const p of products) {
+        const vs = parseVariants(p.variants);
+        const v = vs.find((x) => `${p.name} (${x.name})`.toLowerCase() === wanted);
+        if (v) { prod = p; variantName = v.name; break; }
+        if (!prod && String(p.name || '').trim().toLowerCase() === wanted) prod = p;
+      }
+      if (!prod) continue;
+      const variants = parseVariants(prod.variants);
+      const update: Record<string, any> = {};
+      let before = Number(prod.stock_quantity || 0);
+      let after = before + qty;
+      if (variantName) {
+        const v = variants.find((x) => x.name === variantName)!;
+        before = v.stock;
+        v.stock += qty;
+        after = v.stock;
+        const total = variants.reduce((sum, x) => sum + x.stock, 0);
+        update.variants = variants;
+        update.stock_quantity = total;
+        update.stock = total;
+        prod.variants = variants;
+        prod.stock_quantity = total;
+      } else {
+        update.stock_quantity = after;
+        update.stock = after;
+        prod.stock_quantity = after;
+      }
+      await supabase.from('products').update(update).eq('id', prod.id);
+      await logStockMovement({
+        productId: String(prod.id),
+        type: 'RETURN',
+        variantName,
+        before,
+        after,
+        note: 'Bill deleted',
+        reference,
+      });
+    }
+  } catch (err) {
+    console.warn('Failed to restore stock for deleted bill:', err);
+  }
+}
+
 /** Log every variant/stock difference between two versions of a product. */
 async function logStockDiff(
   productId: string,
@@ -1277,6 +1339,13 @@ export const dbStore = {
         throw new Error(findErr.message);
       }
       const ids = (found || []).map((r: any) => r.id).filter(Boolean);
+      // Read the items now: they are deleted with the bill, and go back into stock afterwards.
+      let billItems: { name: string; quantity: number }[] = [];
+      if (ids.length > 0) {
+        const { data: rows } = await supabase.from('order_items').select('product_name, name, quantity').in('order_id', ids);
+        billItems = (rows || []).map((r: any) => ({ name: r.product_name || r.name || '', quantity: Number(r.quantity) || 0 }));
+      }
+      const billRef = (found || []).map((r: any) => r.invoice_no).filter(Boolean)[0] || cleanId;
       if (ids.length > 0) {
         // Cascade manually in case FKs lack ON DELETE CASCADE
         for (const table of ['order_items', 'order_payments', 'payments']) {
@@ -1300,6 +1369,7 @@ export const dbStore = {
         if (!deleted || deleted.length === 0) {
           throw new Error('Delete was blocked (check Supabase RLS DELETE policy on orders).');
         }
+        await restoreStockForDeletedBill(billItems, String(billRef));
       } else {
         // Fallback: try deleting by invoice_no or id directly via keyFilter
         const { error: fallbackErr } = await supabase
@@ -2748,6 +2818,18 @@ export const dbStore = {
         console.warn('Supabase markCreditOrderPaid error:', e);
       }
     }
+  },
+
+  /** Fix the mobile number on a saved bill (wrong number typed at billing). */
+  async updateOrderPhone(orderId: string, phone: string): Promise<void> {
+    if (!isSupabaseConfigured) return;
+    const { data, error } = await supabase
+      .from('orders')
+      .update({ phone, updated_at: new Date().toISOString() })
+      .or(keyFilter(orderId))
+      .select('id');
+    if (error) throw new Error(error.message);
+    if (!data || data.length === 0) throw new Error('Bill not found');
   },
 
   async updateCreditDueDate(orderId: string, dueDate: string): Promise<void> {

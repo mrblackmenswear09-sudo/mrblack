@@ -97,6 +97,7 @@ import {
   removeAdvanceOrder,
   finalizeAdvanceOrder,
   setAdvanceOrderStatus,
+  updateOrderPhone,
 } from "@/app/pos/actions";
 import { toast } from "@/lib/toast";
 import { Product, ProductVariant, Expense, Category, AdvanceOrderWithRelations, AdvanceOrderStatus } from "@/lib/types";
@@ -931,6 +932,30 @@ export default function POSBilling() {
   const [selectedOrder, setSelectedOrder] = useState<CompletedOrder | null>(
     null,
   );
+  // Order Details: fixing a wrong mobile number on a saved bill.
+  const [editingOrderPhone, setEditingOrderPhone] = useState<string | null>(null);
+  const [savingOrderPhone, setSavingOrderPhone] = useState(false);
+  const saveOrderPhone = async () => {
+    if (!selectedOrder || editingOrderPhone === null || savingOrderPhone) return;
+    const clean = editingOrderPhone.replace(/\D/g, "").slice(-10);
+    if (clean.length !== 10) {
+      alert("Enter a 10-digit mobile number.");
+      return;
+    }
+    setSavingOrderPhone(true);
+    try {
+      await updateOrderPhone(selectedOrder.id, clean);
+      const patch = { customerPhone: clean, customer_phone: clean, phone: clean };
+      setOrders((prev) => prev.map((o) => (o.id === selectedOrder.id ? ({ ...o, ...patch } as typeof o) : o)));
+      setSelectedOrder((prev) => (prev ? ({ ...prev, ...patch } as typeof prev) : prev));
+      setEditingOrderPhone(null);
+    } catch (err) {
+      console.error(err);
+      alert("The number could not be saved. Please try again.");
+    } finally {
+      setSavingOrderPhone(false);
+    }
+  };
   const [newCatName, setNewCatName] = useState("");
   const [newCatDesc, setNewCatDesc] = useState("");
   const [newCatPrice, setNewCatPrice] = useState<number | "">("");
@@ -2509,6 +2534,8 @@ export default function POSBilling() {
       return;
     }
     setOrders((prev) => prev.filter((o) => o.id !== orderId));
+    // The bill's units went back into stock: show the new counts.
+    fetchProducts().then((data) => setCatalog(data.map(productToCatalogItem))).catch(() => {});
     if (selectedOrder?.id === orderId) setSelectedOrder(null);
     if (completedBillData?.id === orderId) setCompletedBillData(null);
     if (activeInvoiceId === orderId) setActiveInvoiceId(null);
@@ -9597,7 +9624,7 @@ export default function POSBilling() {
                   </p>
                 </div>
                 <button
-                  onClick={() => setSelectedOrder(null)}
+                  onClick={() => { setEditingOrderPhone(null); setSelectedOrder(null); }}
                   className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-[#A88426] hover:border-[#A88426] hover:text-white transition-colors cursor-pointer"
                   aria-label="Close"
                 >
@@ -9620,9 +9647,51 @@ export default function POSBilling() {
                     <div className="text-[10px] font-bold text-[#000000] uppercase tracking-wider mb-1">
                       Contact Number
                     </div>
-                    <div className="text-sm font-semibold text-[#000000]">
-                      {selectedOrder.customerPhone || "N/A"}
-                    </div>
+                    {editingOrderPhone === null ? (
+                      <div className="flex items-center gap-2 text-sm font-semibold text-[#000000]">
+                        {selectedOrder.customerPhone || "N/A"}
+                        <button
+                          type="button"
+                          onClick={() => setEditingOrderPhone(selectedOrder.customerPhone || "")}
+                          className="p-1 rounded-md text-black/50 hover:text-black hover:bg-black/5 cursor-pointer"
+                          aria-label="Edit mobile number"
+                          title="Edit mobile number"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          autoFocus
+                          inputMode="numeric"
+                          maxLength={10}
+                          value={editingOrderPhone}
+                          onChange={(e) => setEditingOrderPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") saveOrderPhone();
+                            if (e.key === "Escape") setEditingOrderPhone(null);
+                          }}
+                          placeholder="10-digit number"
+                          className="w-full min-w-0 rounded-lg border border-black/15 px-2 py-1.5 text-sm font-semibold focus:outline-none focus:border-[#A88426]"
+                        />
+                        <button
+                          type="button"
+                          onClick={saveOrderPhone}
+                          disabled={savingOrderPhone || editingOrderPhone.length !== 10}
+                          className="shrink-0 rounded-lg bg-[#A88426] px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          {savingOrderPhone ? "..." : "Save"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingOrderPhone(null)}
+                          className="shrink-0 rounded-lg border border-black/15 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <div className="text-[10px] font-bold text-[#000000] uppercase tracking-wider mb-1">
