@@ -8013,6 +8013,72 @@ export default function POSBilling() {
                       </div>
                     </div>
                   )}
+                  <div className="bg-white border border-black/10 rounded-xl p-4 shadow-sm hover:shadow-md transition-all">
+                    <div className="flex justify-between items-start mb-3">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
+                        Average Bill
+                      </span>
+                      <div className="w-6 h-6 rounded-full bg-[#10B981]/10 flex items-center justify-center">
+                        <IndianRupee className="w-3 h-3 text-[#10B981]" />
+                      </div>
+                    </div>
+                    <div className="text-xl font-black text-[#000000] mb-1">
+                      {"₹"}{(avgOrderValue).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
+                    <div className="text-[9px] text-[#000000] font-semibold">
+                      Per completed bill
+                    </div>
+                  </div>
+                  <div className="bg-white border border-black/10 rounded-xl p-4 shadow-sm hover:shadow-md transition-all">
+                    <div className="flex justify-between items-start mb-3">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
+                        Cost Of Items Sold
+                      </span>
+                      <div className="w-6 h-6 rounded-full bg-[#4A7FA0]/10 flex items-center justify-center">
+                        <Package className="w-3 h-3 text-[#4A7FA0]" />
+                      </div>
+                    </div>
+                    <div className="text-xl font-black text-[#000000] mb-1">
+                      {"₹"}{(profitSummary.cost).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
+                    <div className="text-[9px] text-[#000000] font-semibold">
+                      At product cost price
+                    </div>
+                  </div>
+                  <div className="bg-white border border-black/10 rounded-xl p-4 shadow-sm hover:shadow-md transition-all">
+                    <div className="flex justify-between items-start mb-3">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
+                        Discounts Given
+                      </span>
+                      <div className="w-6 h-6 rounded-full bg-[#EC4899]/10 flex items-center justify-center">
+                        <TrendingUp className="w-3 h-3 text-[#EC4899]" />
+                      </div>
+                    </div>
+                    <div className="text-xl font-black text-[#000000] mb-1">
+                      {"₹"}{(profitSummary.discounts).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
+                    <div className="text-[9px] text-[#000000] font-semibold">
+                      Across completed bills
+                    </div>
+                  </div>
+                  {analyticsGstFilter !== "all" && (
+                    <div className="bg-white border border-black/10 rounded-xl p-4 shadow-sm hover:shadow-md transition-all">
+                    <div className="flex justify-between items-start mb-3">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
+                        Net Sales
+                      </span>
+                      <div className="w-6 h-6 rounded-full bg-[#D4AF37]/10 flex items-center justify-center">
+                        <IndianRupee className="w-3 h-3 text-[#D4AF37]" />
+                      </div>
+                    </div>
+                    <div className="text-xl font-black text-[#000000] mb-1">
+                      {"₹"}{(profitSummary.netSales).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
+                    <div className="text-[9px] text-[#000000] font-semibold">
+                      After GST and discounts
+                    </div>
+                  </div>
+                  )}
                 </div>
 
                 {/* Money received by payment mode (split bills divided into Cash and GPay) */}
