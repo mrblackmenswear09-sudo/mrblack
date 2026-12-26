@@ -3343,6 +3343,82 @@ export default function POSBilling() {
     analyticsGstFilter,
   ]);
 
+  // Profit: what was sold, what it cost, and what is still on the shelf. Cost comes from each
+  // product's cost price (a variant's own cost when it has one); bills do not store cost, so a
+  // product whose cost price is changed later changes the profit of its earlier sales too.
+  const profitSummary = React.useMemo(() => {
+    const costById = new Map<string, number>();
+    const costByName = new Map<string, number>();
+    let stockUnits = 0;
+    let stockCost = 0;
+    let stockSelling = 0;
+    catalog.forEach((p) => {
+      if (p.baseId || p.variantName) return; // billing-only variant entries
+      const baseCost = Number(p.purchasePrice) || 0;
+      const basePrice = Number(p.price) || 0;
+      costById.set(p.id, baseCost);
+      costByName.set(p.name.trim().toLowerCase(), baseCost);
+      if (p.variants && p.variants.length) {
+        p.variants.forEach((v) => {
+          const c = v.cost ?? baseCost;
+          costByName.set(`${p.name} (${v.name})`.trim().toLowerCase(), c);
+          const st = Math.max(0, Number(v.stock) || 0);
+          stockUnits += st;
+          stockCost += st * c;
+          stockSelling += st * (v.price ?? basePrice);
+        });
+      } else {
+        const st = Math.max(0, Number(p.stockQuantity) || 0);
+        stockUnits += st;
+        stockCost += st * baseCost;
+        stockSelling += st * basePrice;
+      }
+    });
+
+    let billed = 0; // items at billed price, before discount
+    let discounts = 0;
+    let gst = 0;
+    let netSales = 0;
+    let cost = 0;
+    let unitsSold = 0;
+    let missingCost = 0;
+    analyticsFilteredOrders.forEach((o) => {
+      const itemsTotal = o.items.reduce((a, i) => a + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
+      billed += itemsTotal;
+      const orderGst = Number(o.gstAmount) || 0;
+      // Net sales leave out GST (not yours to keep) and delivery charges.
+      const orderNet = (Number(o.grandTotal) || 0) - orderGst - (Number(o.deliveryFee) || 0);
+      netSales += orderNet;
+      discounts += Math.max(0, Number(o.discount) || 0);
+      o.items.forEach((i) => {
+        const qty = Number(i.qty) || 0;
+        unitsSold += qty;
+        const key = String(i.name || "").trim().toLowerCase();
+        const unit = (i.product_id && costById.get(i.product_id)) ?? costByName.get(key);
+        if (unit === undefined || unit === 0) missingCost += qty > 0 ? 1 : 0;
+        cost += (unit || 0) * qty;
+      });
+    });
+    gst = Math.max(0, billed - discounts - netSales); // whatever sits between the bill and net sales
+    const gross = netSales - cost;
+    return {
+      billed,
+      discounts,
+      gst,
+      netSales,
+      cost,
+      gross,
+      margin: netSales > 0 ? (gross / netSales) * 100 : 0,
+      net: gross - analyticsExpensesTotal,
+      unitsSold,
+      missingCost,
+      stockUnits,
+      stockCost,
+      stockSelling,
+      stockProfit: stockSelling - stockCost,
+    };
+  }, [analyticsFilteredOrders, catalog, analyticsExpensesTotal]);
+
   // Products Excel: everything about the products sold in the current Analytics filters.
   //  Sheet 1  Product Summary  - qty, bills and revenue per product
   //  Sheet 2  Product Lines    - every sold line with its bill, date, customer and payment mode
@@ -7678,6 +7754,54 @@ export default function POSBilling() {
                     </div>
                   </div>
                 )}
+
+                {/* Profit: after sales (sold) and before sales (stock on the shelf) */}
+                {(() => {
+                  const inr = (n: number) =>
+                    `${n < 0 ? "−" : ""}₹${Math.abs(Math.round(n * 100) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                  const row = (label: string, value: string, tone = "text-[#000000]", bold = false) => (
+                    <div className={`flex items-center justify-between gap-3 py-1.5 ${bold ? "border-t border-black/10 mt-1 pt-2.5" : ""}`}>
+                      <span className={`text-[11px] ${bold ? "font-black uppercase tracking-wider" : "font-semibold"} text-[#000000]`}>{label}</span>
+                      <span className={`font-mono ${bold ? "text-base font-black" : "text-sm font-bold"} ${tone}`}>{value}</span>
+                    </div>
+                  );
+                  const ps = profitSummary;
+                  return (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+                      <div className="bg-white border border-[#D4AF37]/40 rounded-xl p-4 shadow-sm">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-shop">Profit After Sales</span>
+                          <span className="text-[10px] font-bold text-black/50">{ps.unitsSold} items sold · {totalOrdersCount} bills</span>
+                        </div>
+                        {row("Selling price (as billed)", inr(ps.billed))}
+                        {row("Discounts", `− ${inr(ps.discounts).replace("−", "")}`, "text-rose-600")}
+                        {ps.gst > 0 && row("GST collected", `− ${inr(ps.gst)}`, "text-rose-600")}
+                        {row("Net sales", inr(ps.netSales), "text-[#000000]", true)}
+                        {row("Total cost of items sold", `− ${inr(ps.cost)}`, "text-rose-600")}
+                        {row(`Profit on sales (${ps.margin.toFixed(1)}%)`, inr(ps.gross), ps.gross >= 0 ? "text-emerald-600" : "text-rose-600", true)}
+                        {row("Expenses in this period", `− ${inr(analyticsExpensesTotal)}`, "text-rose-600")}
+                        {row("Profit after expenses", inr(ps.net), ps.net >= 0 ? "text-emerald-600" : "text-rose-600", true)}
+                        {ps.missingCost > 0 && (
+                          <p className="mt-2 text-[10px] font-semibold text-amber-700">
+                            {ps.missingCost} sold item line{ps.missingCost === 1 ? "" : "s"} ha{ps.missingCost === 1 ? "s" : "ve"} no cost price (custom item or cost not entered), so profit may be higher than real.
+                          </p>
+                        )}
+                      </div>
+                      <div className="bg-white border border-black/10 rounded-xl p-4 shadow-sm">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-shop">Before Sales · Stock On Hand</span>
+                          <span className="text-[10px] font-bold text-black/50">{ps.stockUnits} units in stock</span>
+                        </div>
+                        {row("Total cost of stock", inr(ps.stockCost))}
+                        {row("Selling price of stock", inr(ps.stockSelling))}
+                        {row("Profit when all of it sells", inr(ps.stockProfit), ps.stockProfit >= 0 ? "text-emerald-600" : "text-rose-600", true)}
+                        <p className="mt-2 text-[10px] font-semibold text-black/45">
+                          This is today&apos;s stock only. The profit above covers what has already been sold in the chosen period.
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Top 5x2 KPI Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
