@@ -7315,6 +7315,54 @@ export default function POSBilling() {
               </div>
             </div>
 
+                {/* Profit: after sales (sold) and before sales (stock on the shelf) */}
+                {analyticsSubTab !== "coupons" && (() => {
+                  const inr = (n: number) =>
+                    `${n < 0 ? "−" : ""}₹${Math.abs(Math.round(n * 100) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                  const row = (label: string, value: string, tone = "text-[#000000]", bold = false) => (
+                    <div className={`flex items-center justify-between gap-3 py-1.5 ${bold ? "border-t border-black/10 mt-1 pt-2.5" : ""}`}>
+                      <span className={`text-[11px] ${bold ? "font-black uppercase tracking-wider" : "font-semibold"} text-[#000000]`}>{label}</span>
+                      <span className={`font-mono ${bold ? "text-base font-black" : "text-sm font-bold"} ${tone}`}>{value}</span>
+                    </div>
+                  );
+                  const ps = profitSummary;
+                  return (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+                      <div className="bg-white border border-[#D4AF37]/40 rounded-xl p-4 shadow-sm">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-shop">Profit After Sales</span>
+                          <span className="text-[10px] font-bold text-black/50">{ps.unitsSold} items sold · {totalOrdersCount} bills</span>
+                        </div>
+                        {row("Selling price (as billed)", inr(ps.billed))}
+                        {row("Discounts", `− ${inr(ps.discounts).replace("−", "")}`, "text-rose-600")}
+                        {ps.gst > 0 && row("GST collected", `− ${inr(ps.gst)}`, "text-rose-600")}
+                        {row("Net sales", inr(ps.netSales), "text-[#000000]", true)}
+                        {row("Total cost of items sold", `− ${inr(ps.cost)}`, "text-rose-600")}
+                        {row(`Profit on sales (${ps.margin.toFixed(1)}%)`, inr(ps.gross), ps.gross >= 0 ? "text-emerald-600" : "text-rose-600", true)}
+                        {row("Expenses in this period", `− ${inr(analyticsExpensesTotal)}`, "text-rose-600")}
+                        {row("Profit after expenses", inr(ps.net), ps.net >= 0 ? "text-emerald-600" : "text-rose-600", true)}
+                        {ps.missingCost > 0 && (
+                          <p className="mt-2 text-[10px] font-semibold text-amber-700">
+                            {ps.missingCost} sold item line{ps.missingCost === 1 ? "" : "s"} ha{ps.missingCost === 1 ? "s" : "ve"} no cost price (custom item or cost not entered), so profit may be higher than real.
+                          </p>
+                        )}
+                      </div>
+                      <div className="bg-white border border-black/10 rounded-xl p-4 shadow-sm">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-shop">Before Sales · Stock On Hand</span>
+                          <span className="text-[10px] font-bold text-black/50">{ps.stockUnits} units in stock</span>
+                        </div>
+                        {row("Total cost of stock", inr(ps.stockCost))}
+                        {row("Selling price of stock", inr(ps.stockSelling))}
+                        {row("Profit when all of it sells", inr(ps.stockProfit), ps.stockProfit >= 0 ? "text-emerald-600" : "text-rose-600", true)}
+                        <p className="mt-2 text-[10px] font-semibold text-black/45">
+                          This is today&apos;s stock only. The profit above covers what has already been sold in the chosen period.
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })()}
+
             {/* Sub Navigation Tabs */}
             <div className="inline-flex self-start items-center gap-0.5 rounded-2xl border border-black/10 bg-white p-1.5 shadow-xs mb-6 overflow-x-auto scrollbar-none max-w-full shrink-0">
               {(["revenue", "today", "products", "coupons"] as const).map(
@@ -7754,54 +7802,6 @@ export default function POSBilling() {
                     </div>
                   </div>
                 )}
-
-                {/* Profit: after sales (sold) and before sales (stock on the shelf) */}
-                {(() => {
-                  const inr = (n: number) =>
-                    `${n < 0 ? "−" : ""}₹${Math.abs(Math.round(n * 100) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-                  const row = (label: string, value: string, tone = "text-[#000000]", bold = false) => (
-                    <div className={`flex items-center justify-between gap-3 py-1.5 ${bold ? "border-t border-black/10 mt-1 pt-2.5" : ""}`}>
-                      <span className={`text-[11px] ${bold ? "font-black uppercase tracking-wider" : "font-semibold"} text-[#000000]`}>{label}</span>
-                      <span className={`font-mono ${bold ? "text-base font-black" : "text-sm font-bold"} ${tone}`}>{value}</span>
-                    </div>
-                  );
-                  const ps = profitSummary;
-                  return (
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-                      <div className="bg-white border border-[#D4AF37]/40 rounded-xl p-4 shadow-sm">
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-shop">Profit After Sales</span>
-                          <span className="text-[10px] font-bold text-black/50">{ps.unitsSold} items sold · {totalOrdersCount} bills</span>
-                        </div>
-                        {row("Selling price (as billed)", inr(ps.billed))}
-                        {row("Discounts", `− ${inr(ps.discounts).replace("−", "")}`, "text-rose-600")}
-                        {ps.gst > 0 && row("GST collected", `− ${inr(ps.gst)}`, "text-rose-600")}
-                        {row("Net sales", inr(ps.netSales), "text-[#000000]", true)}
-                        {row("Total cost of items sold", `− ${inr(ps.cost)}`, "text-rose-600")}
-                        {row(`Profit on sales (${ps.margin.toFixed(1)}%)`, inr(ps.gross), ps.gross >= 0 ? "text-emerald-600" : "text-rose-600", true)}
-                        {row("Expenses in this period", `− ${inr(analyticsExpensesTotal)}`, "text-rose-600")}
-                        {row("Profit after expenses", inr(ps.net), ps.net >= 0 ? "text-emerald-600" : "text-rose-600", true)}
-                        {ps.missingCost > 0 && (
-                          <p className="mt-2 text-[10px] font-semibold text-amber-700">
-                            {ps.missingCost} sold item line{ps.missingCost === 1 ? "" : "s"} ha{ps.missingCost === 1 ? "s" : "ve"} no cost price (custom item or cost not entered), so profit may be higher than real.
-                          </p>
-                        )}
-                      </div>
-                      <div className="bg-white border border-black/10 rounded-xl p-4 shadow-sm">
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-shop">Before Sales · Stock On Hand</span>
-                          <span className="text-[10px] font-bold text-black/50">{ps.stockUnits} units in stock</span>
-                        </div>
-                        {row("Total cost of stock", inr(ps.stockCost))}
-                        {row("Selling price of stock", inr(ps.stockSelling))}
-                        {row("Profit when all of it sells", inr(ps.stockProfit), ps.stockProfit >= 0 ? "text-emerald-600" : "text-rose-600", true)}
-                        <p className="mt-2 text-[10px] font-semibold text-black/45">
-                          This is today&apos;s stock only. The profit above covers what has already been sold in the chosen period.
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })()}
 
                 {/* Top 5x2 KPI Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
