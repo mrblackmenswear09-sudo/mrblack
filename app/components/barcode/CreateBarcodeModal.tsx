@@ -426,10 +426,22 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
         const tag = esc(item.line2.trim())
         const price = esc(item.line3.trim() || `₹${item.price}`)
         const extra = esc(item.line4.trim())
+        // The barcode gets exactly the height the text leaves (mm), so it prints as tall as the preview.
+        const ptMm = (pt: string) => parseFloat(pt) * 0.3528 * 1.1
+        const lineMms: number[] = [barcodeFontSize * 0.2646 * 1.1] // barcode number
+        if (settings.showCompanyName) lineMms.push(ptMm(headerFontSize))
+        if (settings.showItemName) lineMms.push(ptMm(titleFontSize))
+        if (tag) lineMms.push(ptMm(tagFontSize))
+        if (settings.showSalePrice) lineMms.push(ptMm(priceFontSize))
+        if (extra) lineMms.push(ptMm(tagFontSize))
+        const padYmm = Math.max(0.4, edge * 0.5)
+        const availMm =
+          currentSizeConfig.heightMm - padYmm * 2 - lineMms.reduce((a, b) => a + b, 0) - 0.3 * (lineMms.length + 1) - 0.8 /* barcode box margin */
+        const barMm = Math.max(5, availMm) * Math.min(1, pct(settings.barcodeHeightPct, 85) / 0.85)
         allStickers.push(`
           <div class="label-sticker">
             ${settings.showCompanyName ? `<div class="header">${header}</div>` : ''}
-            <div class="barcode-box">
+            <div class="barcode-box" style="height:${barMm.toFixed(2)}mm">
               ${svgMarkup}
             </div>
             <div class="code-line">${esc(item.barcodeValue)}</div>
@@ -596,7 +608,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
             }
             .barcode-box {
               width: 100%;
-              flex: 1;
+              flex: 0 0 auto;
               min-height: 0;
               display: flex;
               justify-content: center;
@@ -608,7 +620,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
               display: block;
               margin: 0 auto;
               width: ${Math.min(100, Math.round(88 * pct(settings.barcodeWidthPct, 100)))}%;
-              height: ${Math.min(100, Math.round(100 * pct(settings.barcodeHeightPct, 85) / 0.85))}%;
+              height: 100%;
             }
             .code-line {
               font-size: ${barcodeFontSize}px;
