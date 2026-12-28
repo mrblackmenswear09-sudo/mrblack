@@ -550,9 +550,9 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
               fill: #000 !important;
               letter-spacing: 0.4px;
             }
+            /* Bars exactly as drawn: thickening them closes the gaps and breaks scanning. */
             .barcode-box svg rect, .barcode-box svg path {
-              stroke: #000;
-              stroke-width: 0.3px;
+              stroke: none;
               shape-rendering: crispEdges;
             }
             .rot-cell {
